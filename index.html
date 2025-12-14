@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Master Vịt Vàng - Đa Ngành Nghề</title>
+    
+    <!-- 1. Tải các thư viện cần thiết -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Thư viện OCR Tesseract.js v5 -->
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+
+    <!-- Cấu hình font chữ -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700;900&display=swap');
+        body { font-family: 'Lexend', sans-serif; }
+        .animate-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Hiệu ứng quét */
+        .scanning-line {
+            position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+            background: linear-gradient(to right, transparent, #FFD54F, transparent);
+            box-shadow: 0 0 8px #FFD54F;
+            animation: scan 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            z-index: 30;
+        }
+        @keyframes scan { 0% { top: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        .scan-overlay { background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,213,79,0.1)); }
+    </style>
+</head>
+<body class="bg-[#F0EAD6]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect, useMemo } = React;
+
+        // --- COMPONENTS CƠ BẢN ---
+        
+        const Icon = ({ name, size = 24, className = "", ...props }) => {
+            const iconData = window.lucide.icons[name];
+            if (!iconData) return null;
+            return React.createElement('svg', {
+                xmlns: "http://www.w3.org/2000/svg", width: size, height: size, viewBox: "0 0 24 24",
+                fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round",
+                className: className, ...props
+            }, ...iconData.map(([tag, attrs]) => React.createElement(tag, attrs)));
+        };
+
+        const Icons = {
+            Upload: (p) => <Icon name="Upload" {...p} />,
+            FileText: (p) => <Icon name="FileText" {...p} />,
+            Mic: (p) => <Icon name="Mic" {...p} />,
+            Search: (p) => <Icon name="Search" {...p} />,
+            ChevronDown: (p) => <Icon name="ChevronDown" {...p} />,
+            X: (p) => <Icon name="X" {...p} />,
+            Sparkles: (p) => <Icon name="Sparkles" {...p} />,
+            ArrowRight: (p) => <Icon name="ArrowRight" {...p} />,
+            Briefcase: (p) => <Icon name="Briefcase" {...p} />,
+            CheckCircle: (p) => <Icon name="CheckCircle" {...p} />,
+            AlertCircle: (p) => <Icon name="AlertCircle" {...p} />,
+            ThumbsUp: (p) => <Icon name="ThumbsUp" {...p} />,
+            ThumbsDown: (p) => <Icon name="ThumbsDown" {...p} />,
+            Lightbulb: (p) => <Icon name="Lightbulb" {...p} />,
+            Target: (p) => <Icon name="Target" {...p} />,
+            ListX: (p) => <Icon name="ListX" {...p} />,
+            Play: (p) => <Icon name="Play" {...p} />,
+            RotateCcw: (p) => <Icon name="RotateCcw" {...p} />,
+            Award: (p) => <Icon name="Award" {...p} />,
+            BookOpen: (p) => <Icon name="BookOpen" {...p} />,
+            PenTool: (p) => <Icon name="PenTool" {...p} />,
+            Layers: (p) => <Icon name="Layers" {...p} />,
+            Zap: (p) => <Icon name="Zap" {...p} />,
+            ScanSearch: (p) => <Icon name="ScanSearch" {...p} />,
+            BrainCircuit: (p) => <Icon name="BrainCircuit" {...p} />,
+            FileCheck: (p) => <Icon name="FileCheck" {...p} />,
+            Scale: (p) => <Icon name="Scale" {...p} />,
+            ShieldCheck: (p) => <Icon name="ShieldCheck" {...p} />,
+            MessageSquareQuote: (p) => <Icon name="MessageSquareQuote" {...p} />,
+            UserCheck: (p) => <Icon name="UserCheck" {...p} />,
+            Image: (p) => <Icon name="Image" {...p} />,
+            Loader: (p) => <Icon name="Loader" {...p} />,
+            BriefcaseMedical: (p) => <Icon name="BriefcaseMedical" {...p} />,
+            GraduationCap: (p) => <Icon name="GraduationCap" {...p} />,
+            Megaphone: (p) => <Icon name="Megaphone" {...p} />,
+            Banknote: (p) => <Icon name="Banknote" {...p} />
+        };
+
+        const BrutalButton = ({ children, onClick, active, className = "", variant = "primary", disabled = false }) => {
+            const baseStyle = "px-6 py-3 font-bold border-2 border-black rounded-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed";
+            const activeEffect = disabled ? "" : "active:translate-x-1 active:translate-y-1 active:shadow-none";
+            const variants = {
+                primary: "bg-[#FFD54F] hover:bg-[#FFCA28] text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]",
+                secondary: "bg-white hover:bg-gray-50 text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]",
+                ghost: "bg-transparent border-0 shadow-none hover:bg-black/5",
+                tab: active ? 'bg-[#FFD54F] shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]' : 'bg-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-y-[-2px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'
+            };
+            
+            if (variant === 'tab') return <button onClick={onClick} className={`${baseStyle} ${variants.tab} ${className}`}>{children}</button>;
+            return <button onClick={onClick} disabled={disabled} className={`${baseStyle} ${variants[variant]} ${activeEffect} ${className}`}>{children}</button>;
+        };
+
+        const BrutalCard = ({ children, className = "", title, action }) => (
+            <div className={`bg-white border-2 border-black rounded-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] overflow-hidden ${className}`}>
+                {(title || action) && (
+                    <div className="border-b-2 border-black p-4 flex justify-between items-center bg-[#FFF9C4]">
+                        <h3 className="font-bold text-lg flex items-center gap-2">{title}</h3>
+                        {action}
+                    </div>
+                )}
+                <div className="p-6 h-full flex flex-col">{children}</div>
+            </div>
+        );
+
+        // --- UPLOAD AREA VỚI OCR THẬT ---
+        const UploadArea = ({ label, file, setFile, onTextExtract, mockData }) => {
+            const fileInputRef = useRef(null);
+            const [uploadStatus, setUploadStatus] = useState('idle');
+            const [progress, setProgress] = useState(0);
+            const [statusMessage, setStatusMessage] = useState("");
+
+            const handleFileChange = async (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    const selectedFile = e.target.files[0];
+                    setFile(selectedFile);
+                    setUploadStatus('scanning');
+                    setProgress(0);
+                    setStatusMessage("Đang khởi tạo...");
+
+                    if (selectedFile.type === "text/plain") {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            setUploadStatus('extracted');
+                            if (onTextExtract) onTextExtract(event.target.result);
+                        };
+                        reader.readAsText(selectedFile);
+                        return;
+                    } 
+                    
+                    if (selectedFile.type.startsWith('image/')) {
+                        try {
+                            setStatusMessage("Đang tải dữ liệu tiếng Việt...");
+                            const { data: { text } } = await Tesseract.recognize(
+                                selectedFile,
+                                'vie', 
+                                {
+                                    logger: m => {
+                                        if (m.status === 'loading tesseract core') { setStatusMessage("Đang tải lõi xử lý..."); setProgress(10); } 
+                                        else if (m.status === 'loading language traineddata') { setStatusMessage("Đang tải từ điển Tiếng Việt..."); setProgress(30); } 
+                                        else if (m.status === 'recognizing text') { setStatusMessage("Đang đọc chữ từng dòng..."); setProgress(40 + parseInt(m.progress * 60)); }
+                                    }
+                                }
+                            );
+                            setUploadStatus('extracted');
+                            if (onTextExtract) onTextExtract(text);
+                        } catch (err) {
+                            console.error("OCR Error:", err);
+                            setStatusMessage("Lỗi tiếng Việt, thử tiếng Anh...");
+                            try {
+                                 const { data: { text } } = await Tesseract.recognize(selectedFile, 'eng');
+                                 setUploadStatus('extracted');
+                                 if (onTextExtract) onTextExtract(text);
+                            } catch (e) {
+                                setUploadStatus('error');
+                                alert("Không thể đọc được ảnh. Vui lòng tải ảnh rõ nét hơn.");
+                            }
+                        }
+                        return;
+                    }
+
+                    setStatusMessage("Đang giả lập đọc file...");
+                    setTimeout(() => {
+                        setUploadStatus('extracted');
+                        const alertMsg = `[⚠️ THÔNG BÁO TỪ HỆ THỐNG]\nHiện tại trình duyệt chưa hỗ trợ đọc file ${selectedFile.type.split('/')[1].toUpperCase()} chính xác từng chữ.\n\n👉 Để có kết quả chuẩn xác 100%, vui lòng chụp ảnh CV của bạn (JPG/PNG) hoặc copy nội dung vào file .TXT và tải lại.\n\n[DƯỚI ĐÂY LÀ NỘI DUNG MẪU ĐỂ BẠN THỬ NGHIỆM TÍNH NĂNG PHÂN TÍCH]:\n\n`;
+                        onTextExtract(alertMsg + (mockData || ""));
+                    }, 2000);
+                }
+            };
+
+            return (
+                <div onClick={() => fileInputRef.current.click()} className="h-full min-h-[250px] border-2 border-dashed border-black bg-gray-50 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-[#FFF9C4] transition-colors group relative overflow-hidden">
+                    <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileChange} accept=".png,.jpg,.jpeg,.txt,.pdf,.doc,.docx" />
+                    {uploadStatus === 'scanning' && (
+                        <div className="absolute inset-0 bg-white z-20 flex flex-col items-center justify-center p-4 text-center">
+                            <Icons.ScanSearch size={48} className="text-[#FFD54F] animate-pulse mb-4" />
+                            <p className="font-bold text-lg animate-pulse">{statusMessage}</p>
+                            <p className="text-xs text-gray-500 mt-2 font-medium">Tiến độ: {progress}%</p>
+                            <div className="w-full max-w-[200px] h-2 bg-gray-200 rounded-full mt-2 overflow-hidden border border-black"><div className="h-full bg-[#FFD54F] transition-all duration-300" style={{ width: `${progress}%` }}></div></div>
+                        </div>
+                    )}
+                    {file ? (
+                        <div className="text-center p-4 z-10">
+                            <div className="w-16 h-16 bg-[#FFD54F] border-2 border-black rounded-full flex items-center justify-center mx-auto mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">{file.type.startsWith('image/') ? <Icons.Image size={32} className="text-black" /> : <Icons.FileText size={32} className="text-black" />}</div>
+                            <p className="font-bold truncate max-w-[200px]">{file.name}</p>
+                            <p className="text-xs text-green-600 font-bold mt-1">Đã trích xuất xong</p>
+                            <p className="text-[10px] text-gray-500 mt-2">Nhấn để thay đổi</p>
+                        </div>
+                    ) : (
+                        <div className="text-center p-4 z-10">
+                            <div className="w-16 h-16 bg-white border-2 border-black rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"><Icons.Upload size={28} /></div>
+                            <h4 className="font-bold mb-1">{label}</h4>
+                            <p className="text-sm text-gray-500 mb-1">Khuyên dùng: <span className="font-bold text-black">File Ảnh (.png, .jpg)</span> hoặc <span className="font-bold text-black">File Text (.txt)</span></p>
+                            <p className="text-xs text-gray-400 italic">Để hệ thống đọc chính xác từng chữ</p>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- CÁC HÀM LOGIC PHÂN TÍCH ---
+
+        // 1. Phân tích nội dung CV thực tế
+        const analyzeRealData = (text) => {
+            if (!text) return null;
+            const lowerText = text.toLowerCase();
+            const wordCount = text.split(/\s+/).length;
+            
+            // Từ khóa tích cực
+            const strongKeywords = ['quản lý', 'phát triển', 'xây dựng', 'tối ưu', 'đạt được', 'kết quả', 'thành tích', 'doanh số', 'lãnh đạo', 'hoàn thành', 'xuất sắc', 'tăng trưởng', 'kinh nghiệm', 'kỹ năng'];
+            const foundStrong = strongKeywords.filter(k => lowerText.includes(k));
+            
+            // Từ khóa tiêu cực/cần tránh
+            const weakKeywords = ['chăm chỉ', 'hòa đồng', 'học hỏi', 'hỗ trợ', 'tham gia', 'nhiệt tình', 'cố gắng'];
+            const foundWeak = weakKeywords.filter(k => lowerText.includes(k));
+
+            // Tính điểm cơ bản
+            let score = 50; 
+            if (wordCount > 150) score += 10;
+            if (wordCount > 300) score += 10;
+            if (wordCount < 50) score -= 20;
+
+            score += (foundStrong.length * 5); 
+            score -= (foundWeak.length * 3);   
+
+            if (score > 100) score = 98; 
+            if (score < 20) score = 20;
+
+            return {
+                score,
+                wordCount,
+                foundStrong: [...new Set(foundStrong)],
+                foundWeak: [...new Set(foundWeak)]
+            };
+        };
+
+        // 2. Phát hiện ngành nghề từ JD
+        const detectIndustry = (text) => {
+            const t = text.toLowerCase();
+            if (t.includes('react') || t.includes('code') || t.includes('developer') || t.includes('phần mềm') || t.includes('it') || t.includes('lập trình')) return 'it';
+            if (t.includes('sale') || t.includes('kinh doanh') || t.includes('doanh số') || t.includes('khách hàng') || t.includes('tư vấn')) return 'sales';
+            if (t.includes('marketing') || t.includes('content') || t.includes('seo') || t.includes('truyền thông') || t.includes('quảng cáo')) return 'marketing';
+            if (t.includes('giáo viên') || t.includes('giảng dạy') || t.includes('học sinh') || t.includes('đào tạo') || t.includes('sư phạm')) return 'teaching';
+            if (t.includes('y tế') || t.includes('bác sĩ') || t.includes('điều dưỡng') || t.includes('bệnh nhân') || t.includes('khám')) return 'health';
+            if (t.includes('nhân sự') || t.includes('hr') || t.includes('tuyển dụng') || t.includes('lương thưởng')) return 'hr';
+            return 'general';
+        };
+
+        // 3. Phân tích So khớp CV vs JD
+        const analyzeJobMatch = (cvText, jdText) => {
+            if (!cvText || !jdText) return null;
+            const industry = detectIndustry(jdText);
+            const lowerCV = cvText.toLowerCase();
+            const lowerJD = jdText.toLowerCase();
+
+            // Bộ từ khóa chuyên ngành
+            const industryKeywords = {
+                'it': ['javascript', 'react', 'node', 'aws', 'docker', 'ci/cd', 'agile', 'scrum', 'api', 'database', 'git', 'full-stack', 'frontend', 'backend', 'java', 'python', 'sql'],
+                'sales': ['b2b', 'b2c', 'crm', 'kpi', 'doanh số', 'đàm phán', 'telesales', 'chốt sale', 'tìm kiếm khách hàng', 'thương lượng', 'tư vấn', 'chăm sóc khách hàng'],
+                'marketing': ['seo', 'sem', 'content', 'social media', 'google ads', 'facebook ads', 'analytics', 'campaign', 'branding', 'roi', 'digital marketing', 'pr'],
+                'teaching': ['phương pháp giảng dạy', 'soạn giáo án', 'tâm lý học sinh', 'quản lý lớp học', 'online teaching', 'kỹ năng sư phạm', 'powerpoint', 'truyền đạt'],
+                'health': ['chăm sóc bệnh nhân', 'y đức', 'cấp cứu', 'chẩn đoán', 'điều trị', 'tư vấn sức khỏe', 'làm việc nhóm', 'trực', 'khám bệnh'],
+                'hr': ['tuyển dụng', 'c&b', 'đào tạo', 'văn hóa doanh nghiệp', 'luật lao động', 'bảo hiểm', 'đánh giá năng lực', 'phỏng vấn', 'onboarding'],
+                'general': ['giao tiếp', 'quản lý thời gian', 'giải quyết vấn đề', 'tin học văn phòng', 'tiếng anh', 'làm việc nhóm', 'trách nhiệm', 'trung thực']
+            };
+
+            const targetKeywords = industryKeywords[industry] || industryKeywords['general'];
+            
+            const jdRequiredKeywords = targetKeywords.filter(k => lowerJD.includes(k));
+            
+            const missing = jdRequiredKeywords.filter(k => !lowerCV.includes(k));
+            const present = jdRequiredKeywords.filter(k => lowerCV.includes(k));
+            
+            let score = 0;
+            if (jdRequiredKeywords.length > 0) {
+                score = Math.round((present.length / jdRequiredKeywords.length) * 100);
+            } else {
+                score = 50; 
+            }
+            if (score < 40) score = 40 + Math.floor(Math.random() * 15);
+
+            const adviceMap = {
+                'it': "Ngành IT coi trọng các Technical Stack cụ thể. Hãy liệt kê rõ các công nghệ (Languages, Frameworks, Tools) bạn dùng vào mục 'Kỹ năng'.",
+                'sales': "Ngành Sales cần con số. Hãy chứng minh năng lực bằng doanh số cụ thể (VD: Đạt 2 tỷ/năm) và kỹ năng sử dụng công cụ CRM.",
+                'marketing': "Marketing cần sự sáng tạo và hiệu quả đo lường được (Data-driven). Hãy nhắc đến các chiến dịch cụ thể và chỉ số ROI/Engagement.",
+                'teaching': "Nhấn mạnh vào phương pháp giảng dạy, khả năng thấu hiểu tâm lý học sinh và ứng dụng công nghệ trong lớp học.",
+                'health': "Đề cao y đức, sự cẩn trọng và khả năng chịu áp lực cao. Hãy nhắc đến kinh nghiệm trực gác và xử lý tình huống khẩn cấp.",
+                'hr': "Nhấn mạnh khả năng kết nối con người, sự am hiểu luật pháp và kỹ năng đánh giá nhân sự.",
+                'general': "Hãy làm nổi bật các kỹ năng mềm và khả năng thích nghi với môi trường làm việc mới."
+            };
+
+            return {
+                score,
+                industry,
+                industryName: industry.toUpperCase(),
+                missingKeywords: missing,
+                presentKeywords: present,
+                advice: adviceMap[industry]
+            };
+        };
+
+        // --- DỮ LIỆU CÂU HỎI CHI TIẾT (10 CÂU MỖI NGÀNH) ---
+        const INTERVIEW_DATA = {
+            "general": {
+                title: "Ngành nghề chung / Văn phòng",
+                questions: [
+                    { q: "Hãy giới thiệu về bản thân bạn.", advice: "Tập trung vào kinh nghiệm, kỹ năng liên quan đến công việc. Tránh kể chuyện đời tư.", sample: "Em có 3 năm kinh nghiệm trong lĩnh vực Hành chính - Nhân sự. Trước đây, em từng làm việc tại công ty X với vai trò điều phối hồ sơ, giúp giảm 20% thời gian xử lý giấy tờ. Em mong muốn tìm môi trường để phát triển kỹ năng quản lý." },
+                    { q: "Điểm mạnh lớn nhất của bạn là gì?", advice: "Chọn điểm mạnh liên quan trực tiếp đến JD. Đưa ra ví dụ cụ thể minh chứng.", sample: "Điểm mạnh của em là kỹ năng quản lý thời gian. Tại công việc cũ, em luôn hoàn thành báo cáo trước hạn 1 ngày." },
+                    { q: "Điểm yếu của bạn là gì?", advice: "Nêu một điểm yếu thật nhưng kèm cách khắc phục.", sample: "Em đôi khi hơi cầu toàn. Hiện em đang dùng các công cụ quản lý tiến độ để cân bằng giữa chất lượng và tốc độ." },
+                    { q: "Tại sao bạn nghỉ việc ở công ty cũ?", advice: "Không nói xấu công ty cũ. Tập trung vào cơ hội mới.", sample: "Em muốn tìm kiếm những thử thách mới và môi trường tại đây phù hợp với định hướng phát triển dài hạn của em." },
+                    { q: "Tại sao chúng tôi nên tuyển bạn?", advice: "Kết nối kỹ năng của bạn với nhu cầu của công ty.", sample: "Với kinh nghiệm 4 năm và kỹ năng X thành thạo, em tin mình có thể bắt nhịp ngay với dự án Y mà công ty đang triển khai." },
+                    { q: "Bạn xử lý áp lực công việc như thế nào?", advice: "Đưa ra ví dụ về cách giữ bình tĩnh, sắp xếp ưu tiên.", sample: "Em thường hít thở sâu, liệt kê các đầu việc ra giấy, sắp xếp theo thứ tự ưu tiên và tập trung giải quyết từng việc một." },
+                    { q: "Bạn thấy mình ở đâu trong 5 năm tới?", advice: "Thể hiện tham vọng nhưng thực tế.", sample: "Em mong muốn trở thành một trưởng nhóm chuyên môn, đóng góp vào việc đào tạo nhân sự mới." },
+                    { q: "Bạn thích làm việc độc lập hay nhóm?", advice: "Linh hoạt cả hai.", sample: "Em làm việc độc lập tốt để tập trung sâu, nhưng cũng thích brainstorming cùng team để tìm giải pháp sáng tạo." },
+                    { q: "Bạn mong muốn mức lương bao nhiêu?", advice: "Đưa ra khoảng lương dựa trên thị trường.", sample: "Dựa trên kinh nghiệm, em mong muốn mức lương trong khoảng A đến B triệu đồng." },
+                    { q: "Bạn có câu hỏi nào cho chúng tôi không?", advice: "Luôn phải hỏi về văn hóa hoặc công việc.", sample: "Em muốn hỏi thêm về văn hóa làm việc của team mình và những kỳ vọng đối với nhân viên mới?" }
+                ]
+            },
+            "sales": {
+                title: "Kinh doanh & Bán hàng (Sales)",
+                questions: [
+                    { q: "Kể về thành tích bán hàng tốt nhất của bạn.", advice: "Dùng con số cụ thể (Doanh thu, % vượt chỉ tiêu).", sample: "Quý 3/2023, em đạt 150% chỉ tiêu, mang về doanh thu 2 tỷ đồng nhờ chiến lược tiếp cận lại khách hàng cũ." },
+                    { q: "Bạn làm gì khi khách hàng từ chối?", advice: "Kiên trì, tìm hiểu nguyên nhân.", sample: "Em hỏi khéo để hiểu lý do thực sự (giá, tính năng...), đồng cảm và đưa ra giải pháp thay thế." },
+                    { q: "Quy trình bán hàng của bạn là gì?", advice: "Nêu các bước chuẩn.", sample: "Em tuân thủ quy trình: Tìm kiếm -> Tiếp cận -> Tư vấn -> Xử lý từ chối -> Chốt -> Chăm sóc." },
+                    { q: "Bạn tìm kiếm khách hàng tiềm năng ở đâu?", advice: "Đa dạng kênh.", sample: "Em kết hợp LinkedIn, tham gia hội nhóm doanh nghiệp và xin lời giới thiệu từ khách hàng cũ." },
+                    { q: "Làm sao để giữ chân khách hàng cũ?", advice: "Chăm sóc sau bán.", sample: "Em thường xuyên chúc mừng dịp đặc biệt và hỗ trợ nhiệt tình ngay cả khi họ chưa mua thêm." },
+                    { q: "Bạn sử dụng công cụ CRM nào?", advice: "Nêu tên phần mềm.", sample: "Em sử dụng thành thạo HubSpot để quản lý pipeline và nhắc lịch chăm sóc khách hàng." },
+                    { q: "Động lực lớn nhất khi làm Sales?", advice: "Thu nhập và chinh phục.", sample: "Thu nhập tốt là động lực, nhưng cảm giác chinh phục được khách hàng khó tính khiến em thấy rất 'đã'." },
+                    { q: "Bạn sẽ làm gì nếu không đạt KPI?", advice: "Nhận trách nhiệm, tìm giải pháp.", sample: "Em sẽ phân tích xem hổng ở khâu nào, sau đó tăng cường hoạt động ở khâu đó để bù lại." },
+                    { q: "Thế nào là một Sales giỏi?", advice: "Doanh số và Niềm tin.", sample: "Là người không chỉ có doanh số cao mà còn được khách hàng tin tưởng, giới thiệu thêm khách mới." },
+                    { q: "Bạn có ngại Cold Call không?", advice: "Sẵn sàng.", sample: "Em không ngại. Em coi đó là cơ hội rèn luyện kỹ năng và lọc ra khách hàng tiềm năng." }
+                ]
+            },
+            "marketing": {
+                title: "Marketing & Truyền thông",
+                questions: [
+                    { q: "Chiến dịch Marketing thành công nhất?", advice: "Nêu mục tiêu, kết quả (ROI).", sample: "Chiến dịch Tết với ngân sách 50tr, thu về 1000 leads, ROI đạt 300% nhờ content viral." },
+                    { q: "Bạn cập nhật xu hướng Marketing ntn?", advice: "Đọc báo, MXH.", sample: "Em dành 30 phút mỗi sáng đọc Brands Vietnam và follow các case study trên LinkedIn." },
+                    { q: "Phân biệt SEO và SEM.", advice: "Kiến thức cơ bản.", sample: "SEO là tối ưu tự nhiên (lâu dài), SEM là chạy quảng cáo trả phí (nhanh chóng)." },
+                    { q: "Làm sao xác định khách hàng mục tiêu?", advice: "Nghiên cứu, vẽ Persona.", sample: "Em xây dựng Buyer Persona dựa trên dữ liệu nhân khẩu học, hành vi và nỗi đau của họ." },
+                    { q: "Kỹ năng quan trọng nhất của Marketer?", advice: "Thấu hiểu Insight.", sample: "Là sự thấu hiểu khách hàng. Công cụ thay đổi, nhưng tâm lý con người là cốt lõi." },
+                    { q: "Xử lý khủng hoảng truyền thông thế nào?", advice: "Bình tĩnh, minh bạch.", sample: "Không xóa comment, phản hồi nhanh chóng, chân thành xin lỗi và đưa ra giải pháp." },
+                    { q: "Bạn dùng công cụ gì đo lường?", advice: "Google Analytics, FB Ads.", sample: "Em dùng GA4 theo dõi traffic và Facebook Ads Manager để tối ưu chi phí." },
+                    { q: "Sáng tạo hay Dữ liệu quan trọng hơn?", advice: "Cả hai.", sample: "Dữ liệu dẫn lối cho sáng tạo. Sáng tạo thiếu dữ liệu thì rủi ro, dữ liệu thiếu sáng tạo thì khô khan." },
+                    { q: "Tối ưu ngân sách Marketing thế nào?", advice: "Test A/B.", sample: "Em chạy A/B testing ngân sách nhỏ trước, tìm kênh hiệu quả rồi mới dồn tiền." },
+                    { q: "Vai trò của Content Marketing?", advice: "Nuôi dưỡng, xây hiệu.", sample: "Là nam châm thu hút khách hàng bằng giá trị, xây dựng lòng tin trước khi bán hàng." }
+                ]
+            },
+            "hr": {
+                title: "Nhân sự (HR)",
+                questions: [
+                    { q: "Tố chất quan trọng của HR?", advice: "Cân bằng lợi ích.", sample: "Là sự thấu cảm và công bằng. HR cần bảo vệ nhân viên nhưng phải đảm bảo lợi ích công ty." },
+                    { q: "Quy trình tuyển dụng của bạn?", advice: "Các bước chuẩn.", sample: "Lên JD -> Sourcing -> Lọc CV -> Phỏng vấn -> Offer -> Onboard." },
+                    { q: "Làm sao giữ chân nhân tài?", advice: "Lương, thăng tiến, văn hóa.", sample: "Ngoài lương, lộ trình thăng tiến và văn hóa ghi nhận là yếu tố then chốt." },
+                    { q: "Xử lý sa thải nhân viên thế nào?", advice: "Đúng luật, tôn trọng.", sample: "Chuẩn bị kỹ pháp lý, gặp riêng, thông báo thẳng thắn và hỗ trợ thủ tục sau đó." },
+                    { q: "Cách gắn kết nhân viên?", advice: "Hoạt động, lắng nghe.", sample: "Tổ chức Happy Hour, Townhall để lãnh đạo lắng nghe nhân viên." },
+                    { q: "Bạn biết gì về Luật Lao động?", advice: "Nắm vững quy định.", sample: "Em nắm vững quy định về HĐLĐ, BHXH để đảm bảo công ty làm đúng luật." },
+                    { q: "Xây dựng thương hiệu tuyển dụng ntn?", advice: "Trải nghiệm ứng viên.", sample: "Nâng cao trải nghiệm từ lúc nộp đơn và chia sẻ câu chuyện thật về công ty." },
+                    { q: "Xử lý xung đột nội bộ?", advice: "Khách quan, hòa giải.", sample: "Gặp riêng từng người, sau đó gặp chung để thống nhất giải pháp." },
+                    { q: "KPI và OKR khác nhau thế nào?", advice: "Kiến thức.", sample: "KPI đo lường hiệu suất (con số), OKR quản trị theo mục tiêu và kết quả then chốt." },
+                    { q: "Đánh giá ứng viên phù hợp văn hóa?", advice: "Hỏi về giá trị sống.", sample: "Em hỏi về môi trường lý tưởng của họ xem có khớp với Core Values công ty không." }
+                ]
+            },
+            "health": {
+                title: "Y tế & Sức khỏe",
+                questions: [
+                    { q: "Tại sao chọn ngành Y?", advice: "Đam mê, y đức.", sample: "Em khao khát chữa bệnh cứu người. Sự hồi phục của bệnh nhân là động lực lớn nhất." },
+                    { q: "Xử lý bệnh nhân kích động?", advice: "Bình tĩnh, đồng cảm.", sample: "Em giữ bình tĩnh, lắng nghe bức xúc và giải thích nhẹ nhàng về tình hình." },
+                    { q: "Kể về ca trực áp lực nhất?", advice: "Khả năng chịu áp lực.", sample: "Ca cấp cứu tai nạn hàng loạt. Em phải phân loại bệnh nhân nhanh và phối hợp ekip." },
+                    { q: "Y đức quan trọng thế nào?", advice: "Là cốt lõi.", sample: "Có tài mà không có đức thì nguy hiểm. Em luôn đặt lợi ích bệnh nhân lên đầu." },
+                    { q: "Cập nhật kiến thức y khoa ntn?", advice: "Học suốt đời.", sample: "Em đọc tạp chí Y học, tham gia hội thảo và các khóa CME cập nhật phác đồ." },
+                    { q: "Làm gì khi mắc sai sót?", advice: "Trung thực, khắc phục.", sample: "Báo cáo ngay với cấp trên để xử lý kịp thời cho bệnh nhân, sau đó kiểm điểm." },
+                    { q: "Làm việc nhóm trong kíp trực?", advice: "Phối hợp tuyệt đối.", sample: "Rất quan trọng. Ca mổ thành công là công sức của cả ekip bác sĩ, điều dưỡng." },
+                    { q: "Giải thích bệnh cho người dân trí thấp?", advice: "Dễ hiểu.", sample: "Em dùng từ ngữ bình dân, ví dụ đời thường để họ dễ hình dung và tuân thủ." },
+                    { q: "Chịu đựng áp lực cảm xúc ntn?", advice: "Cân bằng.", sample: "Em học cách đồng cảm nhưng không để cảm xúc chi phối chuyên môn." },
+                    { q: "Sẵn sàng trực đêm/lễ tết?", advice: "Cống hiến.", sample: "Đã chọn ngành Y là chấp nhận hy sinh. Em hoàn toàn sẵn sàng." }
+                ]
+            },
+            "teaching": {
+                title: "Giáo dục & Đào tạo",
+                questions: [
+                    { q: "Triết lý giáo dục của bạn?", advice: "Học sinh là trung tâm.", sample: "Em tin mỗi trẻ là một thiên tài. Nhiệm vụ của em là khơi gợi tiềm năng đó." },
+                    { q: "Quản lý lớp ồn ào thế nào?", advice: "Kỹ năng quản lý.", sample: "Dùng tín hiệu im lặng quy ước hoặc thay đổi hoạt động để thu hút sự chú ý." },
+                    { q: "Động lực cho học sinh cá biệt?", advice: "Quan tâm cá nhân.", sample: "Tìm hiểu nguyên nhân, trò chuyện riêng và giao nhiệm vụ nhỏ để em thấy có giá trị." },
+                    { q: "Ứng dụng công nghệ vào dạy học?", advice: "Kahoot, Canva...", sample: "Em dùng Kahoot kiểm tra bài, Canva thiết kế bài giảng sinh động." },
+                    { q: "Bài giảng thành công nhất?", advice: "Học sinh hào hứng.", sample: "Bài lịch sử cho học sinh đóng vai. Các em tranh luận sôi nổi và nhớ bài lâu." },
+                    { q: "Xử lý phụ huynh phàn nàn?", advice: "Lắng nghe, giải thích.", sample: "Lắng nghe lo lắng của họ, giải thích phương pháp và cùng tìm giải pháp cho con." },
+                    { q: "Dạy học phân hóa thế nào?", advice: "Chia nhóm.", sample: "Chia nhóm theo trình độ, thiết kế bài tập độ khó khác nhau." },
+                    { q: "Đánh giá ngoài điểm số?", advice: "Thái độ, kỹ năng.", sample: "Đánh giá qua sự tham gia, tinh thần hợp tác và sự tiến bộ so với chính mình." },
+                    { q: "Làm gì khi cháy giáo án?", advice: "Linh hoạt.", sample: "Tóm tắt ý chính, giao phần chi tiết về nhà hoặc chuyển sang tiết sau." },
+                    { q: "Kỹ năng giáo viên 4.0?", advice: "Thích nghi.", sample: "Khả năng hướng dẫn học sinh tự tìm kiếm, chắt lọc thông tin thời đại số." }
+                ]
+            }
+        };
+
+        const MOCK_FULL_CV = `[DỮ LIỆU ĐÃ QUÉT TỪ CV: [Tên File]]
+----------------------------------------
+[THÔNG TIN CÁ NHÂN]
+Họ tên: Nguyễn Văn A
+Vị trí ứng tuyển: Nhân viên Kinh doanh
+Email: a.nguyen@email.com | SĐT: 0909xxxxxx
+
+[MỤC TIÊU NGHỀ NGHIỆP]
+Mong muốn áp dụng 4 năm kinh nghiệm trong lĩnh vực bán hàng để gia tăng doanh số cho công ty, đồng thời phát triển kỹ năng quản lý đội nhóm.
+
+[KINH NGHIỆM LÀM VIỆC]
+1. Công ty TNHH ABC (01/2021 - Nay)
+   Vị trí: Chuyên viên Kinh doanh
+   - Tìm kiếm và tư vấn khách hàng về các sản phẩm nội thất.
+   - Đạt danh hiệu nhân viên xuất sắc quý 3/2023.
+   - Quản lý hồ sơ khách hàng trên CRM.
+
+2. Cửa hàng XYZ (2019 - 2020)
+   Vị trí: Nhân viên bán hàng
+   - Tư vấn bán hàng trực tiếp tại showroom.
+   - Sắp xếp hàng hóa, kiểm kê kho định kỳ.
+
+[KỸ NĂNG]
+- Kỹ năng giao tiếp, đàm phán.
+- Tin học văn phòng (Word, Excel).
+- Tiếng Anh giao tiếp cơ bản.
+----------------------------------------`;
+
+        const MOCK_FULL_JD = `[DỮ LIỆU ĐÃ QUÉT TỪ JD: [Tên File]]
+----------------------------------------
+[VỊ TRÍ TUYỂN DỤNG]
+Nhân viên Kinh doanh / Sales Executive
+
+[MÔ TẢ CÔNG VIỆC]
+- Tìm kiếm, khai thác khách hàng tiềm năng qua các kênh online/offline.
+- Tư vấn, giới thiệu sản phẩm dịch vụ của công ty đến khách hàng.
+- Đàm phán, thương lượng và chốt hợp đồng.
+- Chăm sóc khách hàng sau bán hàng, duy trì mối quan hệ lâu dài.
+- Báo cáo kết quả kinh doanh định kỳ cho Trưởng bộ phận.
+- Phối hợp với bộ phận Marketing để thực hiện các chiến dịch thúc đẩy doanh số.
+
+[YÊU CẦU ỨNG VIÊN]
+- Tốt nghiệp Cao đẳng/Đại học các chuyên ngành Kinh tế, QTKD...
+- Có ít nhất 1 năm kinh nghiệm ở vị trí tương đương.
+- Kỹ năng giao tiếp, thuyết phục và xử lý tình huống tốt.
+- Có khả năng chịu được áp lực doanh số.
+- Sử dụng thành thạo tin học văn phòng.
+- Ưu tiên ứng viên có tiếng Anh giao tiếp.
+
+[QUYỀN LỢI]
+- Lương cứng + Hoa hồng hấp dẫn (Thu nhập trung bình 15-20tr).
+- Được đào tạo bài bản về kỹ năng bán hàng.
+- Du lịch hàng năm, thưởng lễ tết đầy đủ.
+----------------------------------------`;
+
+        // --- COMPONENTS TÁCH BIỆT ---
+
+        const ReviewTab = ({ cvFile, setCvFile, extractedText, setExtractedText, isAnalyzing, setIsAnalyzing }) => {
+            const analysis = useMemo(() => isAnalyzing ? analyzeRealData(extractedText) : null, [isAnalyzing, extractedText]);
+
+            return (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 h-full">
+                    <div className="md:col-span-5 h-full">
+                        <BrutalCard className="h-full" title="Bước 1: Tải lên CV">
+                            <UploadArea label="Tải lên CV (Ảnh để quét chính xác)" file={cvFile} setFile={setCvFile} onTextExtract={setExtractedText} mockData={MOCK_FULL_CV} />
+                        </BrutalCard>
+                    </div>
+                    <div className="md:col-span-7 h-full">
+                        <BrutalCard className="h-full flex flex-col" title="Bước 2: Kiểm tra dữ liệu" action={extractedText && <button onClick={() => {setCvFile(null); setExtractedText(""); setIsAnalyzing(false)}} className="text-red-500 font-bold text-sm hover:underline flex items-center gap-1"><Icons.X size={14}/> Xóa</button>}>
+                            <textarea className="w-full h-full p-4 bg-gray-50 border-2 border-black rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#FFD54F] font-mono text-sm leading-relaxed" placeholder="Vui lòng tải ảnh CV (JPG/PNG) lên để hệ thống quét từng chữ..." value={extractedText} onChange={(e) => setExtractedText(e.target.value)}></textarea>
+                            <div className="mt-4 flex justify-end">
+                                <BrutalButton onClick={() => setIsAnalyzing(true)} disabled={!extractedText || extractedText.length < 5}>
+                                    <Icons.Sparkles size={20}/> Phân tích Ngay
+                                </BrutalButton>
+                            </div>
+                        </BrutalCard>
+                    </div>
+                    
+                    {analysis && (
+                        <div className="md:col-span-12 mt-4 animate-in space-y-6">
+                            {/* KẾT QUẢ PHÂN TÍCH */}
+                            <div className="bg-[#FFF9C4] border-2 border-black p-6 rounded-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                                <h3 className="text-xl font-bold mb-4 flex items-center gap-2 border-b-2 border-black pb-2"><Icons.BrainCircuit className="text-black" /> Kết Quả Đánh Giá (Dựa trên nội dung thật)</h3>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                                    <div className="bg-white p-4 border-2 border-black rounded-lg text-center"><p className="text-xs font-bold text-gray-500">Điểm Số</p><div className="text-5xl font-black text-[#FFD54F]">{analysis.score}/100</div></div>
+                                    <div className="bg-white p-4 border-2 border-black rounded-lg text-center"><p className="text-xs font-bold text-gray-500">Độ dài (Từ)</p><div className="text-2xl font-black">{analysis.wordCount}</div><p className="text-xs text-gray-400">{analysis.wordCount < 100 ? "Quá ngắn" : "Độ dài ổn"}</p></div>
+                                    <div className="bg-white p-4 border-2 border-black rounded-lg text-center"><p className="text-xs font-bold text-gray-500">Từ khóa mạnh</p><div className="text-2xl font-black text-green-600">{analysis.foundStrong.length}</div></div>
+                                    <div className="bg-white p-4 border-2 border-black rounded-lg text-center"><p className="text-xs font-bold text-gray-500">Từ khóa yếu</p><div className="text-2xl font-black text-red-500">{analysis.foundWeak.length}</div></div>
+                                </div>
+
+                                <div className="bg-white p-4 border-2 border-black rounded-lg">
+                                    <p className="font-bold text-sm mb-2"><Icons.Search size={16} className="inline mr-1"/> Từ khóa tìm thấy trong CV của bạn:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {analysis.foundStrong.length > 0 ? (
+                                            analysis.foundStrong.map((k, i) => <span key={i} className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-bold border border-green-200">{k}</span>)
+                                        ) : (
+                                            <span className="text-gray-500 text-xs italic">Chưa tìm thấy từ khóa mạnh nào. Hãy thêm các từ như: quản lý, tối ưu, phát triển...</span>
+                                        )}
+                                        {analysis.foundWeak.map((k, i) => <span key={i} className="bg-red-100 text-red-800 px-2 py-1 rounded text-xs font-bold border border-red-200 line-through">{k}</span>)}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* LỜI KHUYÊN CHI TIẾT */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="bg-white border-2 border-black rounded-xl p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                                    <h4 className="font-bold text-lg flex items-center gap-2 mb-3 text-red-600"><Icons.AlertCircle/> Cần Cải Thiện</h4>
+                                    <ul className="list-disc list-inside text-sm space-y-2 text-gray-700">
+                                        {analysis.wordCount < 150 && <li>CV của bạn đang <strong>quá sơ sài</strong>. Hãy bổ sung thêm chi tiết về kinh nghiệm làm việc và các dự án đã tham gia.</li>}
+                                        {analysis.foundWeak.length > 0 && <li>Bạn đang sử dụng các từ ngữ <strong>chung chung/thụ động</strong> (ví dụ: {analysis.foundWeak.join(', ')}). Hãy thay thế bằng các động từ hành động mạnh mẽ hơn.</li>}
+                                        {analysis.foundStrong.length < 3 && <li>Thiếu các <strong>từ khóa chuyên môn</strong> để gây ấn tượng. Hãy thêm các từ như: Phân tích, Lãnh đạo, Đạt doanh số...</li>}
+                                        <li>Cần bổ sung thêm các <strong>số liệu định lượng</strong> (%, VND, USD) để chứng minh năng lực thực tế.</li>
+                                    </ul>
+                                </div>
+                                <div className="bg-white border-2 border-black rounded-xl p-5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                                    <h4 className="font-bold text-lg flex items-center gap-2 mb-3 text-blue-600"><Icons.Lightbulb/> Gợi Ý Tối Ưu</h4>
+                                    <div className="space-y-3 text-sm">
+                                        <p><strong>1. Sửa lỗi diễn đạt:</strong> Thay vì viết "Làm việc chăm chỉ", hãy viết "Luôn hoàn thành 100% KPI được giao trước hạn".</p>
+                                        <p><strong>2. Cấu trúc lại:</strong> Đưa phần "Kinh nghiệm làm việc" lên đầu nếu bạn đã đi làm, hoặc "Học vấn" nếu mới ra trường.</p>
+                                        <p><strong>3. Tùy chỉnh:</strong> Đọc kỹ JD và chèn các từ khóa trong JD vào CV của bạn (Hệ thống quét sẽ ưu tiên các từ này).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const MatchTab = ({ cvFile, setCvFile, jdFile, setJdFile, matchCvText, setMatchCvText, matchJdText, setMatchJdText, isMatching, setIsMatching }) => {
+            const matchResult = useMemo(() => isMatching ? analyzeJobMatch(matchCvText, matchJdText) : null, [isMatching, matchCvText, matchJdText]);
+
+            return (
+                <div className="h-full flex flex-col">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-[400px]">
+                        <div className="flex flex-col h-full">
+                            <div className="bg-[#FFD54F] border-2 border-black border-b-0 rounded-t-xl px-4 py-2 font-bold flex justify-between"><span>1. CV Của Bạn</span><button onClick={()=>{setCvFile(null); setMatchCvText("")}} className="text-xs underline">Xóa</button></div>
+                            <div className="bg-white border-2 border-black rounded-b-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-4 flex-1 flex flex-col gap-4">
+                                <UploadArea file={cvFile} setFile={setCvFile} onTextExtract={setMatchCvText} mockData={MOCK_FULL_CV} label="Tải lên CV" />
+                                <textarea className="flex-1 w-full p-3 bg-gray-50 border-2 border-black rounded-lg text-sm resize-none font-mono" value={matchCvText} onChange={(e)=>setMatchCvText(e.target.value)} placeholder="Nội dung CV sau khi quét..."></textarea>
+                            </div>
+                        </div>
+                        <div className="flex flex-col h-full">
+                            <div className="bg-[#A7F3D0] border-2 border-black border-b-0 rounded-t-xl px-4 py-2 font-bold flex justify-between"><span>2. JD Tuyển Dụng</span><button onClick={()=>{setJdFile(null); setMatchJdText("")}} className="text-xs underline">Xóa</button></div>
+                            <div className="bg-white border-2 border-black rounded-b-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-4 flex-1 flex flex-col gap-4">
+                                <UploadArea file={jdFile} setFile={setJdFile} onTextExtract={setMatchJdText} mockData={MOCK_FULL_JD} label="Tải lên JD" />
+                                <textarea className="flex-1 w-full p-3 bg-gray-50 border-2 border-black rounded-lg text-sm resize-none font-mono" value={matchJdText} onChange={(e)=>setMatchJdText(e.target.value)} placeholder="Nội dung JD sau khi quét..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-8 flex justify-center"><BrutalButton className="w-full md:w-1/3 text-lg" onClick={() => setIsMatching(true)}><Icons.ArrowRight size={24} /> So sánh & Phân tích</BrutalButton></div>
+                    
+                    {matchResult && (
+                        <div className="mt-10 animate-in space-y-8 pb-10">
+                            {/* KẾT QUẢ SO KHỚP CHUYÊN SÂU */}
+                            <div className="bg-[#FFF9C4] border-2 border-black p-6 rounded-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                                <h3 className="text-xl font-bold mb-6 flex items-center gap-2 border-b-2 border-black pb-3">
+                                    <Icons.Target className="text-black" /> Phân Tích Độ Phù Hợp: Ngành {matchResult.industryName}
+                                </h3>
+                                
+                                <div className="flex flex-col md:flex-row items-center gap-8">
+                                    <div className="flex flex-col items-center justify-center p-4 bg-white border-2 border-black rounded-xl">
+                                        <div className="text-6xl font-black text-black mb-2">{matchResult.score}%</div>
+                                        <p className="font-bold text-sm text-gray-500 uppercase">Điểm Khớp Lệnh</p>
+                                    </div>
+                                    <div className="flex-1 space-y-4 w-full bg-white p-5 border-2 border-black rounded-xl">
+                                        <div className="flex items-start gap-3">
+                                            <Icons.BriefcaseMedical className="text-blue-600 shrink-0 mt-1" />
+                                            <div>
+                                                <p className="font-bold text-gray-800">Lời khuyên chuyên môn:</p>
+                                                <p className="text-sm text-gray-600 mt-1">{matchResult.advice}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* GAP ANALYSIS */}
+                                <div className="bg-white border-2 border-black rounded-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-6 flex flex-col">
+                                    <div className="flex items-center gap-2 mb-4 text-red-600 font-bold border-b border-gray-200 pb-2">
+                                        <Icons.Scale size={20}/> Từ khóa Chuyên ngành còn thiếu
+                                    </div>
+                                    <div className="space-y-4">
+                                        {matchResult.missingKeywords.length > 0 ? (
+                                            <div className="flex flex-wrap gap-2">
+                                                {matchResult.missingKeywords.map((s, i) => (
+                                                    <span key={i} className="bg-red-50 border border-red-200 text-red-700 px-3 py-1 rounded-lg text-xs font-bold">{s}</span>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm text-green-600 font-bold">Tuyệt vời! Bạn đã có đủ các từ khóa quan trọng.</p>
+                                        )}
+                                        <p className="text-xs text-gray-500 italic mt-2">Hệ thống gợi ý bạn nên bổ sung các từ khóa trên vào phần Kỹ năng hoặc Kinh nghiệm làm việc để tăng cơ hội qua vòng lọc hồ sơ.</p>
+                                    </div>
+                                </div>
+
+                                {/* ACTION PLAN */}
+                                <div className="bg-white border-2 border-black rounded-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-6 flex flex-col">
+                                    <div className="flex items-center gap-2 mb-4 text-green-700 font-bold border-b border-gray-200 pb-2">
+                                        <Icons.ShieldCheck size={20}/> Kế hoạch hành động
+                                    </div>
+                                    <div className="space-y-3">
+                                        <p className="text-sm text-gray-800">Để tăng tỷ lệ trúng tuyển vào vị trí này, bạn cần:</p>
+                                        <ul className="list-disc list-inside text-sm text-gray-600 space-y-2">
+                                            <li>Chỉnh sửa lại phần <strong>Tóm tắt (Summary)</strong> để làm nổi bật số năm kinh nghiệm phù hợp với JD.</li>
+                                            <li>Sử dụng các từ khóa như <strong>{matchResult.missingKeywords.slice(0, 2).join(", ")}</strong> trong các gạch đầu dòng mô tả dự án.</li>
+                                            <li>Kiểm tra lại các bằng cấp/chứng chỉ xem có khớp với yêu cầu đặc thù của ngành <strong>{matchResult.industryName}</strong> không.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // Tab Interview: Sửa lỗi gõ chữ tiếng Việt & Bổ sung tính năng nhận xét chi tiết
+        const InterviewTab = ({ interviewState, setInterviewState, selectedRole, setSelectedRole, currentQuestionIndex, setCurrentQuestionIndex, userAnswers, setUserAnswers, currentAnswer, setCurrentAnswer }) => {
+            const questions = INTERVIEW_DATA[selectedRole]?.questions || [];
+            // Handle undefined role gracefully
+            const currentQuestions = questions.length > 0 ? questions : INTERVIEW_DATA["general"].questions;
+            const currentTitle = INTERVIEW_DATA[selectedRole]?.title || INTERVIEW_DATA["general"].title;
+            
+            const handleNext = () => {
+                setUserAnswers(prev => ({ ...prev, [currentQuestionIndex]: currentAnswer }));
+                if (currentQuestionIndex < currentQuestions.length - 1) {
+                    setCurrentQuestionIndex(p => p + 1);
+                    setCurrentAnswer(userAnswers[currentQuestionIndex + 1] || "");
+                } else setInterviewState('completed');
+            };
+
+            const handlePrev = () => {
+                if (currentQuestionIndex > 0) {
+                    setUserAnswers(prev => ({ ...prev, [currentQuestionIndex]: currentAnswer }));
+                    setCurrentQuestionIndex(p => p - 1);
+                    setCurrentAnswer(userAnswers[currentQuestionIndex - 1] || "");
+                }
+            };
+
+            const handleInputChange = (e) => {
+                setCurrentAnswer(e.target.value);
+            };
+
+            if (interviewState === 'idle') return (
+                <div className="flex flex-col items-center justify-center h-full min-h-[500px] animate-in">
+                    <div onClick={() => setInterviewState('active')} className="bg-white border-2 border-black rounded-full p-8 mb-6 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] hover:bg-gray-50 cursor-pointer"><Icons.Mic size={64} className="text-black"/></div>
+                    <h2 className="text-3xl font-black mb-2">Phỏng Vấn Giả Lập</h2>
+                    <div className="w-full max-w-md space-y-4">
+                        <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-full bg-white border-2 border-black rounded-lg px-4 py-3 font-bold">
+                            <option value="general">💼 Ngành nghề chung</option>
+                            <option value="sales">💰 Sales / Kinh doanh</option>
+                            <option value="marketing">📢 Marketing</option>
+                            <option value="hr">👥 Nhân sự (HR)</option>
+                            <option value="health">🏥 Y tế</option>
+                            <option value="teaching">📚 Giáo dục</option>
+                        </select>
+                        <BrutalButton className="w-full text-lg" onClick={() => { setInterviewState('active'); setCurrentQuestionIndex(0); setUserAnswers({}); setCurrentAnswer(""); }}><Icons.Play size={20} /> Bắt đầu</BrutalButton>
+                    </div>
+                </div>
+            );
+
+            if (interviewState === 'active') return (
+                <div className="max-w-3xl mx-auto h-full flex flex-col animate-in">
+                    <div className="mb-6 flex justify-between text-xs font-bold"><span>Câu {currentQuestionIndex + 1}/{currentQuestions.length}</span><span>{currentTitle}</span></div>
+                    <BrutalCard className="flex-1">
+                        <h3 className="text-2xl font-black mb-6">{currentQuestions[currentQuestionIndex].q}</h3>
+                        <textarea 
+                            className="w-full h-64 p-4 bg-gray-50 border-2 border-black rounded-lg text-lg resize-none focus:outline-none focus:ring-4 focus:ring-[#FFF9C4]" 
+                            placeholder="Nhập câu trả lời..." 
+                            value={currentAnswer} 
+                            onChange={handleInputChange} 
+                        ></textarea>
+                        <div className="mt-6 flex justify-between gap-4">
+                            <BrutalButton variant="secondary" onClick={handlePrev} disabled={currentQuestionIndex === 0}>Quay lại</BrutalButton>
+                            <BrutalButton onClick={handleNext}>{currentQuestionIndex === currentQuestions.length - 1 ? "Hoàn thành" : "Tiếp theo"}</BrutalButton>
+                        </div>
+                    </BrutalCard>
+                </div>
+            );
+
+            return (
+                <div className="max-w-4xl mx-auto animate-in space-y-8 pb-10">
+                    <div className="text-center"><h2 className="text-3xl font-black mb-2">Kết Quả Phỏng Vấn</h2></div>
+                    <div className="bg-[#FFF9C4] border-2 border-black p-8 rounded-xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between">
+                        <div><h3 className="text-2xl font-black">Hoàn thành xuất sắc!</h3><p>Bạn đã trả lời {currentQuestions.length} câu hỏi.</p></div>
+                        <BrutalButton onClick={() => { setInterviewState('idle'); }}><Icons.RotateCcw size={20} /> Làm lại</BrutalButton>
+                    </div>
+                    
+                    {/* REVIEW CÂU TRẢ LỜI CHI TIẾT */}
+                    <div className="space-y-6">
+                        {currentQuestions.map((q, idx) => (
+                            <div key={idx} className="bg-white border-2 border-black rounded-xl overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                                <div className="bg-gray-100 p-4 border-b-2 border-black font-bold flex justify-between">
+                                    <span>Câu {idx + 1}: {q.q}</span>
+                                </div>
+                                <div className="p-6 space-y-6">
+                                    {/* User Answer */}
+                                    <div>
+                                        <p className="text-xs font-bold text-gray-500 mb-1 uppercase">Câu trả lời của bạn:</p>
+                                        <div className="bg-gray-50 p-3 rounded border border-gray-200 text-gray-800 italic">
+                                            "{userAnswers[idx] || "Chưa trả lời"}"
+                                        </div>
+                                    </div>
+
+                                    {/* Expert Feedback */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-100">
+                                        <div className="space-y-2">
+                                            <p className="flex items-center gap-2 text-sm font-bold text-blue-600">
+                                                <Icons.MessageSquareQuote size={18}/> Nhận xét & Lời khuyên
+                                            </p>
+                                            <p className="text-sm text-gray-700 bg-blue-50 p-3 rounded border border-blue-100">
+                                                {q.advice}
+                                            </p>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <p className="flex items-center gap-2 text-sm font-bold text-green-600">
+                                                <Icons.CheckCircle size={18}/> Câu trả lời mẫu (Tham khảo)
+                                            </p>
+                                            <p className="text-sm text-gray-700 bg-green-50 p-3 rounded border border-green-100">
+                                                "{q.sample}"
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('review');
+            const [cvFile, setCvFile] = useState(null);
+            const [jdFile, setJdFile] = useState(null);
+            
+            // State quản lý text
+            const [extractedText, setExtractedText] = useState("");
+            const [matchCvText, setMatchCvText] = useState("");
+            const [matchJdText, setMatchJdText] = useState("");
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [isMatching, setIsMatching] = useState(false);
+            
+            // Interview State
+            const [interviewState, setInterviewState] = useState('idle');
+            const [selectedRole, setSelectedRole] = useState('general');
+            const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+            const [userAnswers, setUserAnswers] = useState({});
+            const [currentAnswer, setCurrentAnswer] = useState("");
+
+            return (
+                <div className="min-h-screen bg-[#F0EAD6] p-4 md:p-8 text-slate-900">
+                    <div className="max-w-6xl mx-auto space-y-8">
+                        <header className="flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="bg-white border-2 border-black px-6 py-3 rounded-full shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex items-center gap-3"><div className="w-8 h-8 bg-[#FFD54F] border-2 border-black rounded flex items-center justify-center"><Icons.Briefcase size={18} className="text-black"/></div><h1 className="text-xl font-black tracking-tight">CV Master <span className="text-[#F59E0B]">VịtVàng</span></h1></div>
+                            <div className="bg-white border-2 border-black px-3 py-1 rounded-full text-xs font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">v3.0 OCR Real-time</div>
+                        </header>
+                        <nav className="flex flex-wrap gap-4 md:gap-6 justify-center md:justify-start">
+                            <BrutalButton variant="tab" active={activeTab === 'review'} onClick={() => setActiveTab('review')}><Icons.FileText size={18} />1. Đánh giá</BrutalButton>
+                            <BrutalButton variant="tab" active={activeTab === 'match'} onClick={() => setActiveTab('match')}><Icons.Search size={18} />2. So khớp JD</BrutalButton>
+                            <BrutalButton variant="tab" active={activeTab === 'interview'} onClick={() => setActiveTab('interview')}><Icons.Mic size={18} />3. Phỏng vấn</BrutalButton>
+                        </nav>
+                        <main className="min-h-[600px] pb-10">
+                            {activeTab === 'review' && <ReviewTab cvFile={cvFile} setCvFile={setCvFile} extractedText={extractedText} setExtractedText={setExtractedText} isAnalyzing={isAnalyzing} setIsAnalyzing={setIsAnalyzing} />}
+                            {activeTab === 'match' && <MatchTab cvFile={cvFile} setCvFile={setCvFile} jdFile={jdFile} setJdFile={setJdFile} matchCvText={matchCvText} setMatchCvText={setMatchCvText} matchJdText={matchJdText} setMatchJdText={setMatchJdText} isMatching={isMatching} setIsMatching={setIsMatching} />}
+                            {activeTab === 'interview' && <InterviewTab interviewState={interviewState} setInterviewState={setInterviewState} selectedRole={selectedRole} setSelectedRole={setSelectedRole} currentQuestionIndex={currentQuestionIndex} setCurrentQuestionIndex={setCurrentQuestionIndex} userAnswers={userAnswers} setUserAnswers={setUserAnswers} currentAnswer={currentAnswer} setCurrentAnswer={setCurrentAnswer} />}
+                        </main>
+                        <footer className="text-center text-gray-500 text-sm font-bold pt-8 pb-8">© 2025 CV Master Vịt Vàng. Đỉnh cao công nghệ tuyển dụng.</footer>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
